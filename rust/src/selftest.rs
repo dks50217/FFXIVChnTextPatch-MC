@@ -50,6 +50,22 @@ pub fn run() -> i32 {
     check("Block build/extract round-trip（同時開著寫入 handle）", extracted == Some(data));
     let _ = std::fs::remove_file(&tmp);
 
+    // type 4 表頭記的像素大小，16-bit 和 32-bit 都要對
+    for (format, pixels) in [(0x1440u16, 8usize), (0x1450, 16)] {
+        let mut tex = vec![0u8; 80 + pixels]; // 2x2，表頭 80 bytes
+        tex[4..6].copy_from_slice(&format.to_le_bytes());
+        (tex[8], tex[10], tex[14], tex[28]) = (2, 2, 1, 80);
+        check(&format!("Tex 區塊解壓大小（格式 {format:#x}）"), sqpack::u32le(&sqpack::build_tex_block(&tex), 32) == pixels as u32);
+    }
+
+    // 一張 .tex 有 4 層，層號從 0 起：7 在第 2 張，8 在第 3 張
+    for (layer, tex) in [(7u8, 2usize), (8, 3)] {
+        let mut fdt = vec![0u8; 32 + 32 + 16];
+        (fdt[8], fdt[36], fdt[70]) = (32, 1, layer);
+        check(&format!("Fdt 圖層 {layer} 在第 {tex} 張貼圖"), patch::fdt_max_tex(&fdt) == Some(tex));
+        check("Fdt 不完整回 None", [0, 11, 39, 70].iter().all(|&n| patch::fdt_max_tex(&fdt[..n]).is_none()));
+    }
+
     // 5. Config 跳脫：遊戲路徑解得開，含 : 與 | 的 PatchedStamp 存得回來
     let tmp = std::env::temp_dir().join("ffxivpatch-rs-selftest.properties");
     let _ = std::fs::write(&tmp, "#c\nGamePath=D\\:\\\\FF14\\\\FINAL FANTASY XIV\n");

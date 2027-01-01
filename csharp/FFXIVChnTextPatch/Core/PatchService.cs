@@ -269,8 +269,32 @@ public class PatchService
 
     // ===== 字體替換（ReplaceFont.java） =====
 
+    /// <summary>.fdt 最多用到第幾張 .tex，一張有 4 層。檔案不完整時回 null。</summary>
+    public static int? FdtMaxTex(byte[] fdt)
+    {
+        if (fdt.Length < 12) return null;
+        long head = BitConverter.ToUInt32(fdt, 8);
+        if (head + 8 > fdt.Length) return null;
+        long end = head + 32 + BitConverter.ToUInt32(fdt, (int)head + 4) * 16L;
+        if (end > fdt.Length) return null;
+        int max = 0;
+        for (int p = (int)head + 32; p < end; p += 16)
+            max = Math.Max(max, BitConverter.ToUInt16(fdt, p + 6) / 4 + 1);
+        return max;
+    }
+
     private static void ReplaceFont(string pathToIndex, string fontFolder, IProgress<PatchProgress> progress)
     {
+        if (!Directory.Exists(fontFolder)) return;
+        // 標準介面解析度下遊戲只載入 font_lobby1、2.tex，*_lobby.fdt 用到第 3 張會閃退
+        foreach (var fdt in Directory.GetFiles(fontFolder, "*_lobby.fdt"))
+        {
+            int maxTex = FdtMaxTex(File.ReadAllBytes(fdt))
+                ?? throw new InvalidOperationException($"字型 {Path.GetFileName(fdt)} 不完整，請重新下載 resource/font。");
+            if (maxTex > 2)
+                throw new InvalidOperationException($"字型 {Path.GetFileName(fdt)} 用到第 3 張以後的貼圖，遊戲會在 SE logo 後崩潰。請重新下載最新的 resource/font。");
+        }
+
         AppEnv.Log("[ReplaceFont] Loading Index File...");
         var index = new SqPackIndex(pathToIndex).ResolveIndex();
 
@@ -280,7 +304,6 @@ public class PatchService
         long datLength = datFs.Length;
         datFs.Seek(0, SeekOrigin.End);
 
-        if (!Directory.Exists(fontFolder)) return;
         var files = Directory.GetFiles(fontFolder);
         int fileCount = 0;
         foreach (var file in files)

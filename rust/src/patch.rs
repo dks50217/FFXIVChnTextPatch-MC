@@ -2,7 +2,7 @@
 //! 只支援 CSV 翻譯來源（FLanguage=CSV）。
 use crate::config::Config;
 use crate::crc::ffcrc_lower;
-use crate::sqpack::{build_block, build_tex_block, read_index, Dats};
+use crate::sqpack::{build_block, build_tex_block, read_index, u16le, u32le, Dats};
 use crate::{exd, exdnames, log, p, progress, R};
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
@@ -261,9 +261,33 @@ impl Writer {
     }
 }
 
+/// .fdt 最多用到第幾張 .tex，一張有 4 層。檔案不完整時回 None。
+pub fn fdt_max_tex(fdt: &[u8]) -> Option<usize> {
+    let head = u32le(fdt.get(8..12)?, 0) as usize;
+    let count = u32le(fdt.get(head + 4..head + 8)?, 0) as usize;
+    let glyphs = fdt.get(head + 32..head + 32 + count * 16)?;
+    Some(glyphs.chunks_exact(16).map(|g| u16le(g, 6) / 4 + 1).max().unwrap_or(0))
+}
+
+/// 標準介面解析度下遊戲只載入 font_lobby1、2.tex，*_lobby.fdt 用到第 3 張會閃退。
+fn check_lobby_fonts(font_dir: &Path) -> R<()> {
+    for file in fs::read_dir(font_dir)?.flatten() {
+        let name = file.file_name().to_string_lossy().to_string();
+        if !name.to_ascii_lowercase().ends_with("_lobby.fdt") {
+            continue;
+        }
+        let max_tex = fdt_max_tex(&fs::read(file.path())?).ok_or_else(|| format!("字型 {name} 不完整，請重新下載 resource/font。"))?;
+        if max_tex > 2 {
+            return Err(format!("字型 {name} 用到第 3 張以後的貼圖，遊戲會在 SE logo 後崩潰。請重新下載最新的 resource/font。").into());
+        }
+    }
+    Ok(())
+}
+
 fn replace_font(index_path: &Path, font_dir: &Path) -> R<()> {
     let index = read_index(&index_path.to_string_lossy())?;
     let Ok(files) = fs::read_dir(font_dir) else { return Ok(()) };
+    check_lobby_fonts(font_dir)?;
     let mut w = Writer::open(index_path)?;
     let folder = index.get(&ffcrc_lower("common/font")).ok_or("index 找不到 common/font")?;
     for file in files.flatten() {

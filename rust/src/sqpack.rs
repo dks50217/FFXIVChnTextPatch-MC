@@ -10,7 +10,7 @@ pub fn u32le(b: &[u8], p: usize) -> u32 {
     u32::from_le_bytes(b[p..p + 4].try_into().unwrap())
 }
 
-fn u16le(b: &[u8], p: usize) -> usize {
+pub fn u16le(b: &[u8], p: usize) -> usize {
     u16::from_le_bytes(b[p..p + 2].try_into().unwrap()) as usize
 }
 
@@ -184,10 +184,11 @@ pub fn build_block(data: &[u8]) -> Vec<u8> {
 pub fn build_tex_block(data: &[u8]) -> Vec<u8> {
     let mip_offset = u32le(data, 28) as usize;
     let tex_header = &data[..mip_offset];
-    let (tex_type, width, height, mip_count) = (u16le(data, 4), u16le(data, 8), u16le(data, 10), u16le(data, 14));
+    let mip_count = u16le(data, 14);
     let part_count = data.len().div_ceil(16000);
     let header_len = pad128(24 + mip_count * 20 + part_count * 2);
-    let mip_size = width * height * if tex_type == 5184 { 2 } else { 1 };
+    // 直接用像素資料的長度，16-bit（0x1440）和 32-bit（0x1450）都適用
+    let mip_size = data.len() - mip_offset;
 
     let mut h = Vec::with_capacity(header_len);
     let mut body = Vec::new();

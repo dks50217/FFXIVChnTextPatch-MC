@@ -122,9 +122,6 @@ public class TexBlockBuilder
         var texHeader = new byte[mipOffsetIndex];
         leData.ReadFully(texHeader);
 
-        int textureType = BitConverter.ToInt16(texHeader, 4);
-        int width = BitConverter.ToInt16(texHeader, 8);
-        int height = BitConverter.ToInt16(texHeader, 10);
         int mipCount = BitConverter.ToInt16(texHeader, 14);
 
         int uncompressedSize = leData.Length;
@@ -135,9 +132,8 @@ public class TexBlockBuilder
         else
             dataHeaderLength += 128 - dataHeaderLength % 128;
 
-        int uncompMipSize = width * height;
-        if (textureType == 5184)
-            uncompMipSize = width * height * 2;
+        // 直接用像素資料的長度，16-bit（0x1440）和 32-bit（0x1450）都適用
+        int uncompMipSize = leData.Length - mipOffsetIndex;
 
         var dataHeader = new LERandomBytes(new byte[dataHeaderLength]);
         dataHeader.WriteInt(dataHeaderLength);

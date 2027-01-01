@@ -82,6 +82,25 @@ public static class SelfTest
             File.Delete(tmp);
         }
 
+        // type 4 表頭記的像素大小，16-bit 和 32-bit 都要對
+        foreach (var (format, pixels) in new[] { (0x1440, 8), (0x1450, 16) })
+        {
+            var tex = new byte[80 + pixels]; // 2x2，表頭 80 bytes
+            BitConverter.GetBytes((short)format).CopyTo(tex, 4);
+            (tex[8], tex[10], tex[14], tex[28]) = (2, 2, 1, 80);
+            Check($"Tex 區塊解壓大小（格式 0x{format:x}）",
+                BitConverter.ToInt32(new TexBlockBuilder(tex).BuildBlock(), 32) == pixels);
+        }
+
+        // 一張 .tex 有 4 層，層號從 0 起：7 在第 2 張，8 在第 3 張
+        foreach (var (layer, texNo) in new[] { (7, 2), (8, 3) })
+        {
+            var fdt = new byte[32 + 32 + 16];
+            (fdt[8], fdt[36], fdt[70]) = (32, 1, (byte)layer);
+            Check($"Fdt 圖層 {layer} 在第 {texNo} 張貼圖", PatchService.FdtMaxTex(fdt) == texNo);
+            Check("Fdt 不完整回 null", new[] { 0, 11, 39, 70 }.All(n => PatchService.FdtMaxTex(fdt[..n]) == null));
+        }
+
         // 5. Config properties 跳脫 round-trip
         Check("Config path unescape",
             TestConfigUnescape(@"D\:\\FF14\\SquareEnix\\FINAL FANTASY XIV - A Realm Reborn",

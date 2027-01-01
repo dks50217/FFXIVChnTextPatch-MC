@@ -187,7 +187,7 @@ pub fn build_tex_block(data: &[u8]) -> Vec<u8> {
     let mip_count = u16le(data, 14);
     let part_count = data.len().div_ceil(16000);
     let header_len = pad128(24 + mip_count * 20 + part_count * 2);
-    // 解壓後的像素大小，遊戲照這個值配置貼圖。直接量資料，不用格式推算：漏掉 32-bit 的 0x1450 會少寫成 1/4，進遊戲就崩潰
+    // 直接用像素資料的長度，16-bit（0x1440）和 32-bit（0x1450）都適用
     let mip_size = data.len() - mip_offset;
 
     let mut h = Vec::with_capacity(header_len);

@@ -82,17 +82,17 @@ public static class SelfTest
             File.Delete(tmp);
         }
 
-        // type 4 表頭的解壓大小要等於實際像素大小（16-bit 0x1440、32-bit 0x1450），寫錯遊戲會崩潰
+        // type 4 表頭記的像素大小，16-bit 和 32-bit 都要對
         foreach (var (format, pixels) in new[] { (0x1440, 8), (0x1450, 16) })
         {
-            var tex = new byte[80 + pixels]; // 2x2、單層 mip、像素從 80 開始
+            var tex = new byte[80 + pixels]; // 2x2，表頭 80 bytes
             BitConverter.GetBytes((short)format).CopyTo(tex, 4);
             (tex[8], tex[10], tex[14], tex[28]) = (2, 2, 1, 80);
             Check($"Tex 區塊解壓大小（格式 0x{format:x}）",
                 BitConverter.ToInt32(new TexBlockBuilder(tex).BuildBlock(), 32) == pixels);
         }
 
-        // .fdt 用到第幾張貼圖：圖層 7 在第 2 張，8 在第 3 張（*_lobby 字型超過 2 張遊戲會崩潰）
+        // 一張 .tex 有 4 層，層號從 0 起：7 在第 2 張，8 在第 3 張
         foreach (var (layer, texNo) in new[] { (7, 2), (8, 3) })
         {
             var fdt = new byte[32 + 32 + 16];

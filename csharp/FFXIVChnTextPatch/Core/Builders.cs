@@ -132,7 +132,7 @@ public class TexBlockBuilder
         else
             dataHeaderLength += 128 - dataHeaderLength % 128;
 
-        // 解壓後的像素大小，遊戲照這個值配置貼圖。直接量資料，不用格式推算：漏掉 32-bit 的 0x1450 會少寫成 1/4，進遊戲就崩潰
+        // 直接用像素資料的長度，16-bit（0x1440）和 32-bit（0x1450）都適用
         int uncompMipSize = leData.Length - mipOffsetIndex;
 
         var dataHeader = new LERandomBytes(new byte[dataHeaderLength]);

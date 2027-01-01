@@ -269,7 +269,7 @@ public class PatchService
 
     // ===== 字體替換（ReplaceFont.java） =====
 
-    /// <summary>.fdt 的字形用到第幾張貼圖（從 1 起算；一張貼圖 4 個通道各放一層字）。</summary>
+    /// <summary>.fdt 最多用到第幾張 .tex，一張有 4 層。</summary>
     public static int FdtMaxTex(byte[] fdt)
     {
         int head = BitConverter.ToInt32(fdt, 8), count = BitConverter.ToInt32(fdt, head + 4), max = 0;
@@ -281,7 +281,7 @@ public class PatchService
     private static void ReplaceFont(string pathToIndex, string fontFolder, IProgress<PatchProgress> progress)
     {
         if (!Directory.Exists(fontFolder)) return;
-        // 遊戲 exe 寫死登入前的 *_lobby 字型只載入 2 張貼圖，字放到第 3 張，SE logo 後一畫字就崩潰。寫入前先擋下來
+        // 標準介面解析度下遊戲只載入 font_lobby1、2.tex，*_lobby.fdt 用到第 3 張會閃退
         foreach (var fdt in Directory.GetFiles(fontFolder, "*_lobby.fdt"))
             if (FdtMaxTex(File.ReadAllBytes(fdt)) > 2)
                 throw new InvalidOperationException($"字型 {Path.GetFileName(fdt)} 用到第 3 張以後的貼圖，遊戲會在 SE logo 後崩潰。請重新下載最新的 resource/font。");

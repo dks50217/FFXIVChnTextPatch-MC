@@ -261,14 +261,14 @@ impl Writer {
     }
 }
 
-/// .fdt 的字形用到第幾張貼圖（從 1 起算；一張貼圖 4 個通道各放一層字）。
+/// .fdt 最多用到第幾張 .tex，一張有 4 層。
 pub fn fdt_max_tex(fdt: &[u8]) -> usize {
     let head = u32le(fdt, 8) as usize;
     let count = u32le(fdt, head + 4) as usize;
     (0..count).map(|i| u16le(fdt, head + 32 + i * 16 + 6) / 4 + 1).max().unwrap_or(0)
 }
 
-/// 遊戲 exe 寫死登入前的 *_lobby 字型只載入 2 張貼圖，字放到第 3 張，SE logo 後一畫字就崩潰。寫入前先擋下來。
+/// 標準介面解析度下遊戲只載入 font_lobby1、2.tex，*_lobby.fdt 用到第 3 張會閃退。
 fn check_lobby_fonts(font_dir: &Path) -> R<()> {
     for file in fs::read_dir(font_dir)?.flatten() {
         let name = file.file_name().to_string_lossy().to_string();

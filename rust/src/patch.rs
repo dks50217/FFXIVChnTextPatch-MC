@@ -2,7 +2,7 @@
 //! 只支援 CSV 翻譯來源（FLanguage=CSV）。
 use crate::config::Config;
 use crate::crc::ffcrc_lower;
-use crate::sqpack::{build_block, build_tex_block, read_index, Dats};
+use crate::sqpack::{build_block, build_tex_block, read_index, u16le, u32le, Dats};
 use crate::{exd, exdnames, log, p, progress, R};
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
@@ -261,9 +261,28 @@ impl Writer {
     }
 }
 
+/// .fdt 的字形用到第幾張貼圖（從 1 起算；一張貼圖 4 個通道各放一層字）。
+pub fn fdt_max_tex(fdt: &[u8]) -> usize {
+    let head = u32le(fdt, 8) as usize;
+    let count = u32le(fdt, head + 4) as usize;
+    (0..count).map(|i| u16le(fdt, head + 32 + i * 16 + 6) / 4 + 1).max().unwrap_or(0)
+}
+
+/// 遊戲 exe 寫死登入前的 *_lobby 字型只載入 2 張貼圖，字放到第 3 張，SE logo 後一畫字就崩潰。寫入前先擋下來。
+fn check_lobby_fonts(font_dir: &Path) -> R<()> {
+    for file in fs::read_dir(font_dir)?.flatten() {
+        let name = file.file_name().to_string_lossy().to_string();
+        if name.to_ascii_lowercase().ends_with("_lobby.fdt") && fdt_max_tex(&fs::read(file.path())?) > 2 {
+            return Err(format!("字型 {name} 用到第 3 張以後的貼圖，遊戲會在 SE logo 後崩潰。請重新下載最新的 resource/font。").into());
+        }
+    }
+    Ok(())
+}
+
 fn replace_font(index_path: &Path, font_dir: &Path) -> R<()> {
     let index = read_index(&index_path.to_string_lossy())?;
     let Ok(files) = fs::read_dir(font_dir) else { return Ok(()) };
+    check_lobby_fonts(font_dir)?;
     let mut w = Writer::open(index_path)?;
     let folder = index.get(&ffcrc_lower("common/font")).ok_or("index 找不到 common/font")?;
     for file in files.flatten() {

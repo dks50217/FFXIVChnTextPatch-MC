@@ -62,7 +62,8 @@ pub fn run() -> i32 {
     for (layer, tex) in [(7u8, 2usize), (8, 3)] {
         let mut fdt = vec![0u8; 32 + 32 + 16];
         (fdt[8], fdt[36], fdt[70]) = (32, 1, layer);
-        check(&format!("Fdt 圖層 {layer} 在第 {tex} 張貼圖"), patch::fdt_max_tex(&fdt) == tex);
+        check(&format!("Fdt 圖層 {layer} 在第 {tex} 張貼圖"), patch::fdt_max_tex(&fdt) == Some(tex));
+        check("Fdt 不完整回 None", [0, 11, 39, 70].iter().all(|&n| patch::fdt_max_tex(&fdt[..n]).is_none()));
     }
 
     // 5. Config 跳脫：遊戲路徑解得開，含 : 與 | 的 PatchedStamp 存得回來

@@ -98,6 +98,7 @@ public static class SelfTest
             var fdt = new byte[32 + 32 + 16];
             (fdt[8], fdt[36], fdt[70]) = (32, 1, (byte)layer);
             Check($"Fdt 圖層 {layer} 在第 {texNo} 張貼圖", PatchService.FdtMaxTex(fdt) == texNo);
+            Check("Fdt 不完整回 null", new[] { 0, 11, 39, 70 }.All(n => PatchService.FdtMaxTex(fdt[..n]) == null));
         }
 
         // 5. Config properties 跳脫 round-trip
